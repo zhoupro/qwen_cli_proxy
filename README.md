@@ -1,6 +1,6 @@
 # 🤖 Qwen Code CLI Wrapper
 
-Transform Qwen Code CLI into OpenAI-compatible endpoints using Cloudflare Workers. Access advanced AI capabilities through a standardized API interface, powered by OAuth2 authentication and seamless integration with the Qwen Code ecosystem.
+Transform Qwen Code CLI into OpenAI-compatible endpoints using Hono. Access advanced AI capabilities through a standardized API interface, powered by OAuth2 authentication and seamless integration with the Qwen Code ecosystem.
 
 ## ✨ Features
 
@@ -9,8 +9,8 @@ Transform Qwen Code CLI into OpenAI-compatible endpoints using Cloudflare Worker
 - 📚 **OpenAI SDK Support** - Works with official OpenAI SDKs and libraries
 - 🌐 **Third-party Integration** - Compatible with Open WebUI, Cline, and more
 - 🛡️ **API Key Security** - Optional authentication layer for endpoint access
-- ⚡ **Cloudflare Workers** - Global edge deployment with low latency
-- 🔄 **Smart Token Management** - Automatic token refresh with KV storage
+- ⚡ **Standalone Server** - Runs independently with Hono framework
+- 🔄 **Smart Token Management** - Automatic token refresh with in-memory storage
 - 📡 **Real-time Streaming** - Server-sent events for live responses
 - 🏗️ **Clean Architecture** - Well-structured, maintainable codebase
 - 📊 **Debug Logging** - Comprehensive logging for troubleshooting
@@ -20,8 +20,8 @@ Transform Qwen Code CLI into OpenAI-compatible endpoints using Cloudflare Worker
 ### Prerequisites
 
 1. **Qwen Account** with Code CLI access
-2. **Cloudflare Account** with Workers enabled
-3. **Wrangler CLI** installed (`npm install -g wrangler`)
+2. **Node.js** (v18 or higher)
+3. **npm** or **yarn** package manager
 
 ### Step 1: Get OAuth2 Credentials
 
@@ -65,23 +65,9 @@ You need OAuth2 credentials from the official Qwen Code CLI.
    }
    ```
 
-### Step 2: Create KV Namespace
+### Step 2: Environment Setup
 
-```bash
-# Create a KV namespace for token caching
-wrangler kv namespace create "QWEN_KV"
-```
-
-Note the namespace ID returned and update `wrangler.toml`:
-```toml
-kv_namespaces = [
-  { binding = "QWEN_KV", id = "your-kv-namespace-id" }
-]
-```
-
-### Step 3: Environment Setup
-
-Create a `.dev.vars` file:
+Create a `.env` file (or use environment variables):
 ```bash
 # Required: Qwen Code CLI authentication JSON
 QWEN_CLI_AUTH={"access_token":"your_access_token","refresh_token":"your_refresh_token","expiry_date":1700000000000,"resource_url":"https://your-endpoint.com/v1","token_type":"Bearer"}
@@ -94,28 +80,25 @@ QWEN_CLI_AUTH={"access_token":"your_access_token","refresh_token":"your_refresh_
 
 # Optional: Custom base URL (will use resource_url from OAuth if available)
 # OPENAI_BASE_URL=https://api-inference.modelscope.cn/v1
+
+# Optional: Port to run the server on (default: 8787)
+# PORT=8787
 ```
 
-For production, set the secrets:
-```bash
-wrangler secret put QWEN_CLI_AUTH
-# Enter your OAuth credentials JSON
-```
-
-### Step 4: Deploy
+### Step 3: Run the Server
 
 ```bash
 # Install dependencies
 npm install
 
-# Deploy to Cloudflare Workers
-npm run deploy
+# Start the server
+npm start
 
-# Or run locally for development
+# Or run in development mode
 npm run dev
 ```
 
-The service will be available at `https://your-worker.your-subdomain.workers.dev`
+The service will be available at `http://localhost:8787` (or your specified PORT)
 
 ## 🔧 Configuration
 
@@ -140,21 +123,15 @@ The service will be available at `https://your-worker.your-subdomain.workers.dev
 #### OAuth Token Management
 
 - **Automatic Refresh**: Tokens are automatically refreshed when expired
-- **KV Persistence**: Refreshed tokens are stored in Cloudflare KV
-- **Fallback Logic**: KV cache → environment → refresh → retry
+- **In-Memory Storage**: Refreshed tokens are stored in memory (persistent during runtime)
+- **Fallback Logic**: Memory cache → environment → refresh → retry
 - **Debug Logging**: Comprehensive token source tracking
-
-### KV Namespaces
-
-| Binding | Purpose |
-|---------|---------|
-| `QWEN_KV` | OAuth token caching and refresh storage |
 
 ## 🎯 API Endpoints
 
 ### Base URL
 ```
-https://your-worker.your-subdomain.workers.dev
+http://localhost:8787  # Default port, configurable via PORT environment variable
 ```
 
 ### OpenAI-Compatible Endpoints
@@ -223,7 +200,7 @@ GET /health
 {
   "status": "ok",
   "uptime": 1700000000,
-  "version": "qwen-worker-1.0.0"
+  "version": "qwen-standalone-1.0.0"
 }
 ```
 
@@ -233,9 +210,9 @@ GET /health
 ```python
 from openai import OpenAI
 
-# Initialize with your worker endpoint
+# Initialize with your local server endpoint
 client = OpenAI(
-    base_url="https://your-worker.workers.dev/v1",
+    base_url="http://localhost:8787/v1",  # Default port, configurable via PORT environment variable
     api_key="sk-your-secret-api-key-here"  # Only if OPENAI_API_KEY is set
 )
 
@@ -261,7 +238,7 @@ for chunk in response:
 import OpenAI from 'openai';
 
 const openai = new OpenAI({
-  baseURL: 'https://your-worker.workers.dev/v1',
+  baseURL: 'http://localhost:8787/v1',  // Default port, configurable via PORT environment variable
   apiKey: 'sk-your-secret-api-key-here', // Only if OPENAI_API_KEY is set
 });
 
@@ -283,7 +260,7 @@ for await (const chunk of stream) {
 ### cURL Examples
 ```bash
 # Chat completion (non-streaming)
-curl -X POST https://your-worker.workers.dev/v1/chat/completions \
+curl -X POST http://localhost:8787/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-your-secret-api-key-here" \
   -d '{
@@ -295,7 +272,7 @@ curl -X POST https://your-worker.workers.dev/v1/chat/completions \
   }'
 
 # Chat completion (streaming)
-curl -N -X POST https://your-worker.workers.dev/v1/chat/completions \
+curl -N -X POST http://localhost:8787/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-your-secret-api-key-here" \
   -d '{
@@ -307,17 +284,17 @@ curl -N -X POST https://your-worker.workers.dev/v1/chat/completions \
   }'
 
 # List available models
-curl https://your-worker.workers.dev/v1/models \
+curl http://localhost:8787/v1/models \
   -H "Authorization: Bearer sk-your-secret-api-key-here"
 
 # Health check
-curl https://your-worker.workers.dev/health
+curl http://localhost:8787/health
 ```
 
 ### Open WebUI Integration
 
 1. **Add as OpenAI-compatible endpoint**:
-   - Base URL: `https://your-worker.workers.dev/v1`
+   - Base URL: `http://localhost:8787/v1`
    - API Key: `sk-your-secret-api-key-here` (only if `OPENAI_API_KEY` is set)
 
 2. **Auto-discovery**:
@@ -327,11 +304,11 @@ curl https://your-worker.workers.dev/health
 
 ```mermaid
 graph TD
-    A[Client Request] --> B[Cloudflare Worker]
+    A[Client Request] --> B[Hono Server]
     B --> C[API Key Validation]
     C --> D{Valid API Key?}
     D -->|No| E[401 Unauthorized]
-    D -->|Yes| F{Token in KV Cache?}
+    D -->|Yes| F{Token in Memory Cache?}
     F -->|Yes| G[Use Cached Token]
     F -->|No| H[Check Environment Token]
     H --> I{Token Valid?}
@@ -470,20 +447,20 @@ src/
 git clone https://github.com/gewoonjaap/qwen-code-cli-wrapper.git
 cd qwen-code-cli-wrapper
 npm install
-cp .dev.vars.example .dev.vars
-# Edit .dev.vars with your Qwen OAuth credentials
+cp .dev.vars.example .env  # or set environment variables directly
+# Edit .env with your Qwen OAuth credentials
 npm run dev
 ```
 
 ### Available Scripts
 
 ```bash
-npm run dev          # Start development server
-npm run deploy       # Deploy to Cloudflare Workers
-npm run lint         # Run ESLint and TypeScript checks
-npm run format       # Format code with Prettier
-npm test             # Run test suite
-npm run build        # Build the project
+npm start          # Start the standalone Hono server
+npm run dev        # Start development server with hot reload
+npm run lint       # Run ESLint and TypeScript checks
+npm run format     # Format code with Prettier
+npm test           # Run test suite
+npm run build      # Build the project
 ```
 
 ## 📄 License
@@ -498,8 +475,7 @@ Any other form of distribution, sublicensing, or commercial use is strictly proh
 
 ## 🙏 Acknowledgments
 
-- Built on [Cloudflare Workers](https://workers.cloudflare.com/)
-- Uses [Hono](https://hono.dev/) web framework
+- Built with [Hono](https://hono.dev/) web framework
 - Inspired by the official [Qwen Code CLI](https://github.com/QwenLM/qwen-code)
 - OAuth patterns adapted from Qwen Code CLI implementation
 

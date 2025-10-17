@@ -1,6 +1,7 @@
 import type { QwenCredentials, QwenOAuth2Client, TokenRefreshResponse } from '../types/qwen';
 import { KV_CREDENTIALS_KEY, isTokenValid, normalizeQwenBaseUrl } from '../types/common';
 import { QWEN_CONFIG } from '../config/constants';
+import { ConfigService } from '../config/configService';
 
 function toForm(data: Record<string, string>) {
 	return Object.entries(data)
@@ -41,32 +42,51 @@ export class QwenOAuthKvClient {
 	}
 
 	async getCredentials(): Promise<QwenCredentials | null> {
-		if (this.cached) return this.cached;
-		const str = await this.kv.get(KV_CREDENTIALS_KEY);
-		if (!str) return null;
-		try {
-			const creds = JSON.parse(str) as QwenCredentials;
-			this.cached = creds;
-			return creds;
-		} catch {
-			return null;
+		// if (this.cached) return this.cached;
+		// const str = await this.kv.get(KV_CREDENTIALS_KEY);
+		// if (str) {
+		// 	try {
+		// 		const creds = JSON.parse(str) as QwenCredentials;
+		// 		this.cached = creds;
+		// 		return creds;
+		// 	} catch {
+		// 		return null;
+		// 	}
+		// }
+
+		// Fallback to config file if no credentials in KV
+		const configCreds = await ConfigService.getCredentials();
+		console.log("config", configCreds)
+		if (configCreds) {
+			// Load credentials from config file into KV for future use
+			await this.setCredentials(configCreds);
+			this.cached = configCreds;
+			return configCreds;
 		}
+
+		return null;
 	}
 
 	async setCredentials(creds: QwenCredentials) {
 		this.cached = creds;
 		await this.kv.put(KV_CREDENTIALS_KEY, JSON.stringify(creds));
+
+		// Also save to config file as backup
+		await ConfigService.setCredentials(creds);
 	}
 
 	async clearCredentials() {
 		this.cached = null;
 		await this.kv.delete(KV_CREDENTIALS_KEY);
+
+		// Also clear from config file
+		await ConfigService.clearCredentials();
 	}
 
 	async getValidAccessToken(): Promise<{ token?: string; creds?: QwenCredentials }> {
 		console.log('getValidAccessToken called');
 		const creds = await this.getCredentials();
-		console.log('Retrieved credentials from KV:', !!creds);
+		console.log('Retrieved credentials from KV:', creds);
 
 		if (!creds) {
 			console.log('No credentials found in KV');
