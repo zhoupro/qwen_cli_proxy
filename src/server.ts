@@ -12,16 +12,14 @@ interface Environment {
   OPENAI_API_KEY?: string;
 }
 
-// Function to initialize environment with async config loading
+// Function to initialize environment
 async function createEnvironment(): Promise<Environment> {
-  const config = await ConfigService.loadConfig();
-  
   return {
     QWEN_KV: createKvNamespace(),
     QWEN_CLI_AUTH: process.env.QWEN_CLI_AUTH || undefined,
-    OPENAI_MODEL: process.env.OPENAI_MODEL || config.openaiModel || 'qwen3-coder-plus',
-    OPENAI_BASE_URL: process.env.OPENAI_BASE_URL || config.openaiBaseUrl,
-    OPENAI_API_KEY: process.env.OPENAI_API_KEY || config.openaiApiKey
+    OPENAI_MODEL: process.env.OPENAI_MODEL || 'qwen3-coder-plus', // Hardcoded model
+    OPENAI_BASE_URL: process.env.OPENAI_BASE_URL || undefined,
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY || undefined
   };
 }
 

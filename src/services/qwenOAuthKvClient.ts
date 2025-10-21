@@ -78,9 +78,6 @@ export class QwenOAuthKvClient {
 	async clearCredentials() {
 		this.cached = null;
 		await this.kv.delete(KV_CREDENTIALS_KEY);
-
-		// Also clear from config file
-		await ConfigService.clearCredentials();
 	}
 
 	async getValidAccessToken(): Promise<{ token?: string; creds?: QwenCredentials }> {

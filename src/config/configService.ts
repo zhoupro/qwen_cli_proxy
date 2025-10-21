@@ -13,106 +13,49 @@ export interface Config {
 }
 
 export class ConfigService {
-  private static readonly CONFIG_DIR = path.join(homedir(), '.qwen-cli');
-  private static readonly CONFIG_FILE = path.join(ConfigService.CONFIG_DIR, 'config.json');
-  private static config: Config | null = null;
+  private static readonly QWEN_OAUTH_FILE = path.join(homedir(), '.qwen', 'oauth_creds.json');
 
   /**
-   * Load configuration from file
-   */
-  static async loadConfig(): Promise<Config> {
-    if (this.config) {
-      return this.config;
-    }
-
-    // Create config directory if it doesn't exist
-    if (!fs.existsSync(this.CONFIG_DIR)) {
-      fs.mkdirSync(this.CONFIG_DIR, { recursive: true });
-    }
-
-    // Load config file if it exists
-    if (fs.existsSync(this.CONFIG_FILE)) {
-      try {
-        const configContent = fs.readFileSync(this.CONFIG_FILE, 'utf8');
-        this.config = JSON.parse(configContent) as Config;
-        return this.config;
-      } catch (error) {
-        console.warn(`Failed to load config file: ${error}`);
-        // Return empty config if file is corrupted
-        return {};
-      }
-    }
-
-    // Return empty config if file doesn't exist
-    return {};
-  }
-
-  /**
-   * Save configuration to file
-   */
-  static async saveConfig(config: Config): Promise<void> {
-    // Create config directory if it doesn't exist
-    if (!fs.existsSync(this.CONFIG_DIR)) {
-      fs.mkdirSync(this.CONFIG_DIR, { recursive: true });
-    }
-
-    // Write config to file
-    fs.writeFileSync(this.CONFIG_FILE, JSON.stringify(config, null, 2));
-    this.config = config;
-  }
-
-  /**
-   * Get stored Qwen credentials
+   * Get stored Qwen credentials (from oauth_creds.json)
    */
   static async getCredentials(): Promise<QwenCredentials | undefined> {
-    const config = await this.loadConfig();
-    console.log("cfg:",config)
-    return config.qwenCredentials;
+    // Directly read from oauth_creds.json
+    if (fs.existsSync(this.QWEN_OAUTH_FILE)) {
+      try {
+        const oauthContent = fs.readFileSync(this.QWEN_OAUTH_FILE, 'utf8');
+        const credentials = JSON.parse(oauthContent) as QwenCredentials;
+        console.log("cfg:",{ qwenCredentials: credentials })
+        return credentials;
+      } catch (error) {
+        console.warn(`Failed to load oauth credentials file: ${error}`);
+        return undefined;
+      }
+    }
+    console.log("cfg:", {})
+    return undefined;
   }
 
   /**
-   * Store Qwen credentials
+   * Store Qwen credentials to oauth_creds.json
    */
   static async setCredentials(credentials: QwenCredentials): Promise<void> {
-    const config = await this.loadConfig();
-    config.qwenCredentials = credentials;
-    await this.saveConfig(config);
+    // Create .qwen directory if it doesn't exist
+    const qwenDir = path.dirname(this.QWEN_OAUTH_FILE);
+    if (!fs.existsSync(qwenDir)) {
+      fs.mkdirSync(qwenDir, { recursive: true });
+    }
+
+    // Write credentials directly to oauth_creds.json
+    fs.writeFileSync(this.QWEN_OAUTH_FILE, JSON.stringify(credentials, null, 2));
   }
 
   /**
-   * Clear stored credentials
+   * Clear stored credentials (from oauth_creds.json)
    */
   static async clearCredentials(): Promise<void> {
-    const config = await this.loadConfig();
-    delete config.qwenCredentials;
-    await this.saveConfig(config);
-  }
-
-  /**
-   * Get other config values
-   */
-  static async getOpenaiModel(): Promise<string | undefined> {
-    const config = await this.loadConfig();
-    return config.openaiModel;
-  }
-
-  static async getOpenaiBaseUrl(): Promise<string | undefined> {
-    const config = await this.loadConfig();
-    return config.openaiBaseUrl;
-  }
-
-  static async getOpenaiApiKey(): Promise<string | undefined> {
-    const config = await this.loadConfig();
-    return config.openaiApiKey;
-  }
-
-  static async getRequireAuth(): Promise<boolean | undefined> {
-    const config = await this.loadConfig();
-    return config.requireAuth;
-  }
-
-  static async getAllowedTokens(): Promise<string[] | undefined> {
-    const config = await this.loadConfig();
-    return config.allowedTokens;
+    // Remove the oauth_creds.json file if it exists
+    if (fs.existsSync(this.QWEN_OAUTH_FILE)) {
+      fs.unlinkSync(this.QWEN_OAUTH_FILE);
+    }
   }
 }
